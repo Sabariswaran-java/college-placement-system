@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#E1F2FA">
+    <title>College Placement System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="landing-utility-header">
+        <div class="utility-left">
+            <div class="navbar-brand-lockup">
+                <span class="navbar-crest navbar-crest-left" role="img" aria-label="Mangayarkarasi College of Engineering crest"></span>
+                <span class="navbar-title">Mangayarkarasi College of Engineering, Madurai <span>| Placement Portal</span></span>
+                <span class="navbar-crest navbar-crest-right" role="img" aria-label="MGI crest"></span>
+            </div>
+        </div>
+        <div class="utility-actions">
+            <button type="button" class="utility-support" onclick="openSupportModal()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.8 9a2.3 2.3 0 1 1 3.5 2c-.8.5-1.3 1-1.3 2m0 3h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span data-i18n="helpSupport">Help &amp; Support</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN DASHBOARD LANDING PAGE -->
+    <div id="mainDashboard" class="portal-container">
+        <header class="main-header">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <img class="hero-campus" src="/images/Collage.jpeg" alt="Mangayarkarasi College of Engineering campus">
+            <div class="hero-copy">
+                <div class="hero-eyebrow" data-i18n="eyebrow">MANGAYARKARASI COLLEGE OF ENGINEERING, MADURAI</div>
+                <h1 class="hero-title" data-i18n="heroTitle" data-kinetic-accent="Placement">College Placement System</h1>
+                <p data-i18n="heroSubtitle">Welcome to the unified campus placement hub. Select your workspace portal below to get started.</p>
+                <div class="hero-badges">
+                    <span data-i18n="naac">Accredited by NAAC</span>
+                    <span class="accreditation-separator" aria-hidden="true">·</span>
+                    <span data-i18n="iso">ISO 9001:2015</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 4 LOGIN CARDS GRID -->
+        <div class="role-grid">
+            <div class="role-card" onclick="openLoginModal('STUDENT')">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4l7 3.82 7-3.82v-4L12 17l-7-3.82z"/></svg>
+                <h3 data-i18n="studentPortal">Student Portal</h3>
+                <p>Access active campus placement drives, resume builder, test schedules &amp; view status.</p>
+                <span class="portal-tag"><span data-i18n="activeDrives">Active Drives</span> (<b id="studentActiveDrives">--</b>)</span>
+                <div class="portal-card-bottom"><button class="btn-portal" data-i18n="accessPortal">Access Portal</button></div>
+                <svg class="character-art student-character" viewBox="0 0 150 118" fill="none" aria-hidden="true">
+                    <rect x="62" y="36" width="67" height="49" rx="5" fill="#F8FCFF" stroke="#0F5E83" stroke-width="3"/>
+                    <rect x="70" y="44" width="51" height="33" rx="3" fill="#A9DEF4"/>
+                    <circle cx="43" cy="35" r="17" fill="#7BC7E8"/><path d="M26 33c2-22 31-28 36-4-8-5-15-5-36 4Z" fill="#04202E"/>
+                    <path d="M26 53c7-10 27-11 35 0l7 35H18l8-35Z" fill="#1786B4"/><path d="m32 56 11 16 11-16" fill="#D9F1FA"/>
+                    <path d="M45 72v24h-17l3-22m25 22h20l-6-24" fill="#0A3C55"/>
+                    <path d="M59 75h28l10 10H68L59 75Z" fill="#F8FCFF" stroke="#0F5E83" stroke-width="2"/>
+                </svg>
+            </div>
+
+            <div class="role-card" onclick="openLoginModal('TPO_ADMIN')">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10z"/></svg>
+                <h3 data-i18n="tpoPortal">Placement Officer (TPO)</h3>
+                <p>Monitor student registrations, placement drive stats, recruiter requests &amp; activities.</p>
+                <span class="portal-tag" data-i18n="adminHub">Admin Hub</span>
+                <div class="portal-card-bottom"><button class="btn-portal" data-i18n="accessPortal">Access Portal</button></div>
+                <svg class="character-art officer-character" viewBox="0 0 150 118" fill="none" aria-hidden="true">
+                    <circle cx="48" cy="31" r="17" fill="#C58A68"/><path d="M31 28c3-21 34-20 35 3-10-7-24-8-35-3Z" fill="#04202E"/>
+                    <path d="M30 49c10-10 29-9 38 2l10 38H18l12-40Z" fill="#F8FCFF" stroke="#0F5E83" stroke-width="2"/>
+                    <path d="m37 51 11 15 13-16 6 53H29l8-52Z" fill="#1786B4"/>
+                    <rect x="75" y="41" width="48" height="62" rx="5" fill="#DCF0FA" stroke="#0F5E83" stroke-width="3"/>
+                    <rect x="82" y="50" width="34" height="25" rx="3" fill="#F8FCFF"/><path d="M88 61h22M88 67h15" stroke="#4FB3DA" stroke-width="3"/>
+                    <circle cx="99" cy="91" r="5" fill="#1786B4"/>
+                </svg>
+            </div>
+
+            <div class="role-card" onclick="openLoginModal('RECRUITER')">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg>
+                <h3 data-i18n="recruiterPortal">Recruiter Module</h3>
+                <p>Access candidate pools, shortlist resumes, post openings &amp; review selections.</p>
+                <span class="portal-tag" data-i18n="partnerPortal">Partner Portal</span>
+                <div class="portal-card-bottom"><button class="btn-portal" data-i18n="accessPortal">Access Portal</button></div>
+                <svg class="character-art recruiter-character" viewBox="0 0 150 118" fill="none" aria-hidden="true">
+                    <circle cx="48" cy="33" r="17" fill="#D3A57F"/><path d="M31 29c2-18 31-24 36 2-10-7-24-8-36-2Z" fill="#0A3C55"/>
+                    <path d="M27 50c9-9 32-9 42 1l10 52H15l12-53Z" fill="#04202E"/>
+                    <path d="m38 53 10 16 12-16 10 50H27l11-50Z" fill="#F8FCFF"/>
+                    <rect x="69" y="52" width="57" height="42" rx="5" fill="#F8FCFF" stroke="#0F5E83" stroke-width="3"/>
+                    <rect x="77" y="59" width="41" height="27" rx="3" fill="#1786B4"/>
+                    <path d="M67 94h78" stroke="#0A3C55" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <div class="role-card" onclick="openLoginModal('MANAGEMENT')">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .55-.45 1-1 1H6c-.55 0-1-.45-1-1v-1h14v1z"/></svg>
+                <h3 data-i18n="managementPortal">Management Admin</h3>
+                <p>Super-admin credentials management, institutional analytics &amp; aggregated reports.</p>
+                <span class="portal-tag" data-i18n="systemAdmin">System Admin</span>
+                <div class="portal-card-bottom"><button class="btn-portal" data-i18n="accessPortal">Access Portal</button></div>
+                <svg class="character-art admin-character" viewBox="0 0 150 118" fill="none" aria-hidden="true">
+                    <circle cx="48" cy="31" r="17" fill="#C98D66"/><path d="M31 29c1-18 30-24 35 1-11-5-24-6-35-1Z" fill="#04202E"/>
+                    <rect x="33" y="27" width="12" height="9" rx="4" fill="#F8FCFF" stroke="#0A3C55" stroke-width="2"/>
+                    <rect x="51" y="27" width="12" height="9" rx="4" fill="#F8FCFF" stroke="#0A3C55" stroke-width="2"/><path d="M45 31h6"/>
+                    <path d="M28 49c10-9 33-9 41 2l9 52H17l11-54Z" fill="#1786B4"/>
+                    <rect x="69" y="44" width="57" height="51" rx="5" fill="#F8FCFF" stroke="#0F5E83" stroke-width="3"/>
+                    <rect x="77" y="51" width="41" height="34" rx="3" fill="#DCF0FA"/><path d="M85 63h25M85 71h18" stroke="#1786B4" stroke-width="3"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="partner-section-header">
+            <h2 data-i18n="partnersTitle">Our Key Hiring Partners &amp; Recruiters</h2>
+            <span>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span data-i18n="partnersCount">120+ Recruiting Partners</span>
+            </span>
+        </div>
+        <!-- BORDERLESS SEAMLESS MNC TICKER (NO OUTER BOX) -->
+        <div class="marquee-strip">
+            <div class="marquee-track">
+                <div class="marquee-content">
+                    <span class="company-badge partner-microsoft" aria-label="Microsoft"><svg viewBox="0 0 112 30" role="img"><rect x="0" y="1" width="13" height="13" fill="#F25022"/><rect x="15" y="1" width="13" height="13" fill="#7FBA00"/><rect x="0" y="16" width="13" height="13" fill="#00A4EF"/><rect x="15" y="16" width="13" height="13" fill="#FFB900"/><text x="34" y="24" fill="#737373" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="500">Microsoft</text></svg></span>
+                    <span class="company-badge partner-google" aria-label="Google"><svg viewBox="0 0 145 30" role="img"><text x="1" y="25" font-family="Arial,sans-serif" font-size="29" font-weight="700"><tspan fill="#4285F4">G</tspan><tspan fill="#EA4335">o</tspan><tspan fill="#FBBC05">o</tspan><tspan fill="#4285F4">g</tspan><tspan fill="#34A853">l</tspan><tspan fill="#EA4335">e</tspan></text></svg></span>
+                    <span class="company-badge partner-ibm" aria-label="IBM"><svg viewBox="0 0 78 30" role="img"><g fill="#1261FE"><rect x="2" y="3" width="74" height="3"/><rect x="2" y="8" width="74" height="3"/><rect x="2" y="13" width="74" height="3"/><rect x="2" y="18" width="74" height="3"/><rect x="2" y="23" width="74" height="3"/></g><text x="39" y="22" text-anchor="middle" fill="#1261FE" stroke="#FFFFFF" stroke-width=".8" paint-order="stroke" font-family="Arial,sans-serif" font-size="16" font-weight="900" letter-spacing="1">IBM</text></svg></span>
+                    <span class="company-badge partner-accenture" aria-label="Accenture"><svg viewBox="0 0 145 30" role="img"><path d="M3 5h18l17 10-17 10H3l17-10L3 5Z" fill="#A100FF"/><text x="43" y="24" fill="#1A1A1A" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="-1">accenture</text></svg></span>
+                    <span class="company-badge partner-tcs" aria-label="TCS"><svg viewBox="0 0 88 30" role="img"><text x="44" y="24" text-anchor="middle" fill="#D20A6E" font-family="Georgia,serif" font-size="29" font-weight="700" letter-spacing="-3">TCS</text></svg></span>
+                    <span class="company-badge partner-infosys" aria-label="Infosys"><svg viewBox="0 0 128 30" role="img"><path d="M15 15c0-7 6-12 13-12-4 3-7 7-7 12 0 5 3 9 7 12-7 0-13-5-13-12Zm13-12c7 0 13 5 13 12 0 7-6 12-13 12 4-3 7-7 7-12 0-5-3-9-7-12Z" fill="#007CC3"/><text x="43" y="23" fill="#007CC3" font-family="Arial,sans-serif" font-size="20" font-weight="700">Infosys</text></svg></span>
+                    <span class="company-badge partner-walmart" aria-label="Walmart"><svg viewBox="0 0 150 30" role="img"><g fill="#FFC220"><rect x="73" y="1" width="3" height="7" rx="1"/><rect x="73" y="22" width="3" height="7" rx="1"/><rect x="59" y="13" width="7" height="3" rx="1"/><rect x="83" y="13" width="7" height="3" rx="1"/><rect x="63" y="5" width="7" height="3" rx="1" transform="rotate(45 66.5 6.5)"/><rect x="79" y="21" width="7" height="3" rx="1" transform="rotate(45 82.5 22.5)"/><rect x="63" y="21" width="7" height="3" rx="1" transform="rotate(-45 66.5 22.5)"/><rect x="79" y="5" width="7" height="3" rx="1" transform="rotate(-45 82.5 6.5)"/></g><text x="94" y="23" fill="#003B64" font-family="Arial,sans-serif" font-size="20" font-weight="700">Walmart</text></svg></span>
+                    <span class="company-badge partner-samsung" aria-label="Samsung"><svg viewBox="0 0 118 30" role="img"><ellipse cx="59" cy="15" rx="57" ry="13" fill="#1428A0"/><text x="59" y="21" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="13" font-weight="900" letter-spacing="1.5">SAMSUNG</text></svg></span>
+                    <span class="company-badge partner-unilever" aria-label="Unilever"><svg viewBox="0 0 135 30" role="img"><circle cx="15" cy="15" r="13" fill="#1F36C7"/><path d="M9 8v9c0 5 12 5 12 0V8M12 7c2 2 4 2 6 0M12 22c2-2 4-2 6 0" fill="none" stroke="#FFFFFF" stroke-width="2"/><text x="33" y="23" fill="#1F36C7" font-family="Georgia,serif" font-size="20" font-weight="700">Unilever</text></svg></span>
+                    <span class="company-badge partner-zoho" aria-label="ZOHO"><svg viewBox="0 0 106 30" role="img"><g font-family="Arial,sans-serif" font-size="12" font-weight="900" text-anchor="middle"><rect x="1" y="1" width="13" height="13" rx="2" fill="#0066B3"/><text x="7.5" y="11" fill="#fff">Z</text><rect x="16" y="1" width="13" height="13" rx="2" fill="#E42527"/><text x="22.5" y="11" fill="#fff">O</text><rect x="1" y="16" width="13" height="13" rx="2" fill="#F5A623"/><text x="7.5" y="26" fill="#fff">H</text><rect x="16" y="16" width="13" height="13" rx="2" fill="#34A853"/><text x="22.5" y="26" fill="#fff">O</text></g><text x="36" y="23" fill="#1F2937" font-family="Arial,sans-serif" font-size="21" font-weight="800" letter-spacing="1">ZOHO</text></svg></span>
+                    <span class="company-badge partner-cognizant" aria-label="Cognizant"><svg viewBox="0 0 155 30" role="img"><path d="M15 1 27 8v14l-12 7L3 22V8l12-7Z" fill="#0AA6A6"/><path d="M15 7l7 4v8l-7 4-7-4v-8l7-4Z" fill="#FFFFFF"/><path d="M15 10l4 2v6l-4 2-4-2v-6l4-2Z" fill="#1C355E"/><text x="34" y="23" fill="#1C355E" font-family="Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="-1">cognizant</text></svg></span>
+                </div>
+            </div>
+            <footer class="landing-footer" data-i18n="footer">© Mangayarkarasi College of Engineering, Madurai. Powered by Placement Cell.</footer>
+        </div>
+    </div>
+
+    <!-- LOGIN MODAL -->
+    <div id="loginModal" class="modal-overlay" style="display:none;" onclick="handleOverlayClick(event)">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <span class="close-btn" onclick="closeLoginModal()">&times;</span>
+            <h2 id="modalTitle" data-i18n="login">Login</h2>
+            
+            <form id="authForm" onsubmit="handleAuthSubmit(event)" style="display:flex; flex-direction:column; gap:14px;">
+                <input type="hidden" id="selectedRole">
+                <input type="text" id="authUsername" data-i18n-placeholder="usernamePlaceholder" placeholder="User ID / Username" class="input-field" required>
+                <input type="password" id="authPassword" data-i18n-placeholder="passwordPlaceholder" placeholder="Password" class="input-field" required>
+                
+                <button type="submit" class="btn-portal" data-i18n="verifyAccess" style="margin-top:10px;">Verify &amp; Access</button>
+                <div id="loginError" class="error-msg" role="alert" style="display:none;">
+                    <span id="loginErrorMessage"></span>
+                    <button type="button" id="loginRetryButton" class="login-retry" onclick="retryLogin()" style="display:none;">Retry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="supportModal" class="modal-overlay" style="display:none;" onclick="handleSupportOverlayClick(event)">
+        <div class="modal-box support-modal" onclick="event.stopPropagation()">
+            <span class="close-btn" onclick="closeSupportModal()">&times;</span>
+            <h2>Placement Cell Support</h2>
+            <p>For placement drives, credentials, or application support, contact the Placement Cell.</p>
+            <div class="support-details">
+                <strong>Placement Cell</strong>
+                <span>Mangayarkarasi College of Engineering, Madurai</span>
+                <span>Phone: Contact the college office</span>
+                <span>Email: placement@mce.edu.in</span>
+            </div>
+            <ul>
+                <li>Check your portal role and account credentials.</li>
+                <li>If Tomcat is unavailable, retry after the backend starts.</li>
+                <li>Use a current browser for the best experience.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- WORKSPACE -->
+    <div id="portalWorkspace" style="display:none;">
+        <nav class="top-nav">
+            <button id="workspaceBackButton" class="btn-back" onclick="handleWorkspaceBack()"><svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg><span data-i18n="back">Back</span></button>
+            <div class="top-nav-actions">
+                <div id="userIdentity" class="header-identity"></div>
+                <div id="userBadge"></div>
+            </div>
+        </nav>
+        <div id="workspaceContent" class="main-wrapper"></div>
+    </div>
+
+    <script>
+        (function loadMotionLibrary(index) {
+            var sources = [
+                'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js',
+                'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js',
+                'https://unpkg.com/lenis@1.1.20/dist/lenis.min.js'
+            ];
+            if (index >= sources.length) {
+                window.dispatchEvent(new Event('placement-motion-libraries-ready'));
+                return;
+            }
+            var script = document.createElement('script');
+            script.src = sources[index];
+            script.async = true;
+            script.addEventListener('load', function() { loadMotionLibrary(index + 1); }, { once: true });
+            script.addEventListener('error', function() {
+                console.warn('Unable to load motion library: ' + sources[index] + '. CSS motion fallback remains active.');
+            }, { once: true });
+            document.head.appendChild(script);
+        })(0);
+    </script>
+    <script>window.TOMCAT_URL = window.TOMCAT_URL || 'http://localhost:8085/placementx-backend/api';</script>
+    <script type="module" src="/js/app.js"></script>
+</body>
+</html>
