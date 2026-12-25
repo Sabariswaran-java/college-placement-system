@@ -683,7 +683,7 @@ window.loadMgmtSubModule = async function(type) {
                             const uId = u.user_email || u.username;
                             const uName = u.user_name || u.name;
                             const uPass = u.user_password || '********';
-                            const uRole = u.role_name || u.role || (u.role_id === 1 ? 'MANAGEMENT' : (u.role_id === 3 ? 'RECRUITER' : (u.role_id === 4 ? 'TPO_ADMIN' : 'STUDENT')));
+                            const uRole = u.role_name || u.role || (u.role_id === 1 ? 'STUDENT' : (u.role_id === 2 ? 'TPO_ADMIN' : (u.role_id === 3 ? 'RECRUITER' : (u.role_id === 4 ? 'MANAGEMENT' : 'UNKNOWN')));
                             return `
                                 <tr>
                                     <td><strong>${uId}</strong></td>

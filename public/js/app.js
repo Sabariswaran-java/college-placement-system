@@ -148,6 +148,28 @@ async function deleteFromServlet(endpoint) {
     }
 }
 
+function normalizeAccountsPayload(data) {
+    const records = Array.isArray(data)
+        ? data
+        : (data && Array.isArray(data.value) ? data.value : []);
+    return records.map(account => ({
+        ...account,
+        user_email: account.user_email ?? account.username ?? account.userId ?? '',
+        user_name: account.user_name ?? account.name ?? account.fullName ?? '',
+        role_name: String(account.role_name ?? account.role ?? (
+            account.role_id === 1 ? 'STUDENT'
+            : account.role_id === 2 ? 'TPO_ADMIN'
+            : account.role_id === 3 ? 'RECRUITER'
+            : account.role_id === 4 ? 'MANAGEMENT'
+            : 'UNKNOWN'
+        )).toUpperCase(),
+        password: account.password ?? account.assignedPassword ?? account.user_password ?? '',
+        roll_number: account.roll_number ?? account.rollNo ?? account.registration_number ?? account.registerNo ?? '—',
+        department: account.department ?? account.dept ?? '—',
+        batch: account.batch ?? account.year ?? account.batch_year ?? '—'
+    }));
+}
+
 async function getFromServlet(endpoint, refresh = false) {
     const key = RESOURCE_KEYS[endpoint];
     if (!key) throw new Error(`Unknown frontend resource: ${endpoint}`);
@@ -166,8 +188,10 @@ async function getFromServlet(endpoint, refresh = false) {
             const response = await fetch(`${TOMCAT_URL}${endpoint}`);
             if (!response.ok) throw new Error(`Server Status ${response.status}`);
             const data = await response.json();
-            if (!Array.isArray(data)) throw new Error(`Invalid database response from ${endpoint}.`);
-            const result = data;
+            const result = endpoint === '/users'
+                ? normalizeAccountsPayload(data)
+                : (Array.isArray(data) ? data : []);
+            if (!Array.isArray(result)) throw new Error(`Invalid database response from ${endpoint}.`);
             if (generation === sessionGeneration && version === (responseVersions.get(endpoint) || 0)) {
                 APP_STATE[key] = result;
                 APP_STATE.loadedEndpoints.add(endpoint);
@@ -317,6 +341,7 @@ const SVG_ICONS = {
     student: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5L2 9z"></path><path d="M6 11v5c3.5 3 8.5 3 12 0v-5"></path><path d="M22 9v6"></path></svg>`,
     recruiter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"></path></svg>`,
     officers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-3h4v3"></path></svg>`,
+    profile: `<svg class="header-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>`,
     edit: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
     check: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>`
 };
@@ -338,7 +363,10 @@ document.addEventListener('click', event => {
     if (!event.target.closest('.notif-wrapper')) closeNotificationPopover();
 });
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeNotificationPopover();
+    if (event.key === 'Escape') {
+        closeNotificationPopover();
+        closeMobileNav();
+    }
 });
 document.addEventListener('pointermove', event => {
     if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
@@ -616,6 +644,10 @@ function applyMotionFallback() {
 
 function initializeMotionSystem() {
     if (motionInitialized) return;
+    if (window.matchMedia('(max-width: 768px)').matches) {
+        motionInitialized = true;
+        return;
+    }
     const gsap = window.gsap;
     const ScrollTrigger = window.ScrollTrigger;
     const reduceMotion = prefersReducedMotion();
@@ -666,7 +698,125 @@ window.openLoginModal = function(role) {
     document.getElementById('loginRetryButton').style.display = 'none';
     document.getElementById('loginErrorMessage').innerText = '';
     document.getElementById('loginModal').style.display = 'flex';
+    syncMobileRoleNav(role);
     animateSpringIn(document.querySelector('#loginModal .modal-box'));
+};
+
+function setWorkspaceBackVisibility(isDeepView) {
+    const button = document.getElementById('workspaceBackButton');
+    if (!button) return;
+    button.hidden = window.matchMedia('(max-width: 768px)').matches ? !isDeepView : false;
+}
+
+function pushPlacementView(view, role, module) {
+    history.pushState({ placementxView: view, role, module }, '', location.href);
+}
+
+function showLandingFromHistory() {
+    const workspace = document.getElementById('portalWorkspace');
+    const dashboard = document.getElementById('mainDashboard');
+    if (!workspace || !dashboard) return;
+    workspace.style.display = 'none';
+    dashboard.style.display = '';
+    document.body.classList.add('landing-view');
+    setWorkspaceBackVisibility(false);
+}
+
+function restoreWorkspaceFromHistory(role) {
+    const workspace = document.getElementById('portalWorkspace');
+    const dashboard = document.getElementById('mainDashboard');
+    if (!workspace || !dashboard || !currentUser) return;
+    dashboard.style.display = 'none';
+    workspace.style.display = 'block';
+    document.body.classList.remove('landing-view');
+    setWorkspaceBackVisibility(false);
+    renderRoleWorkspace(role || currentUser.role);
+}
+
+if (!history.state?.placementxView) {
+    history.replaceState({ placementxView: 'landing' }, '', location.href);
+}
+
+window.addEventListener('popstate', event => {
+    const state = event.state || {};
+    if (state.placementxView === 'management-module' && currentUser?.role === 'MANAGEMENT') {
+        setWorkspaceBackVisibility(true);
+        window.loadMgmtSubModule(state.module, null, true);
+        return;
+    }
+    if (state.placementxView === 'workspace' && currentUser) {
+        restoreWorkspaceFromHistory(state.role);
+        return;
+    }
+    showLandingFromHistory();
+});
+
+function syncMobileRoleNav(role) {
+    const nav = document.getElementById('mobileRoleNav');
+    if (!nav) return;
+    nav.querySelectorAll('[data-role]').forEach(button => {
+        const isActive = button.dataset.role === role;
+        button.classList.toggle('is-active', isActive);
+        if (isActive) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    });
+}
+
+let previousMobileNavFocus = null;
+
+window.openMobileNav = function() {
+    const drawer = document.getElementById('mobileNavDrawer');
+    const backdrop = document.getElementById('mobileNavBackdrop');
+    const toggle = document.getElementById('mobileNavToggle');
+    if (!drawer || !backdrop || !toggle) return;
+    previousMobileNavFocus = document.activeElement;
+    drawer.classList.add('is-open');
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.inert = false;
+    backdrop.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('mobile-nav-open');
+    requestAnimationFrame(() => {
+        const target = drawer.querySelector('.is-active') || document.getElementById('mobileNavClose');
+        target?.focus();
+    });
+};
+
+window.closeMobileNav = function() {
+    const drawer = document.getElementById('mobileNavDrawer');
+    const backdrop = document.getElementById('mobileNavBackdrop');
+    const toggle = document.getElementById('mobileNavToggle');
+    if (!drawer || !backdrop || !toggle) return;
+    drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.inert = true;
+    backdrop.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('mobile-nav-open');
+    if (previousMobileNavFocus instanceof HTMLElement && previousMobileNavFocus.isConnected) {
+        previousMobileNavFocus.focus();
+    }
+    previousMobileNavFocus = null;
+};
+
+window.toggleMobileNav = function() {
+    const drawer = document.getElementById('mobileNavDrawer');
+    if (drawer?.classList.contains('is-open')) closeMobileNav();
+    else openMobileNav();
+};
+
+window.switchMobileRole = function(role) {
+    closeMobileNav();
+    if (currentUser && currentUser.role === role) {
+        const workspace = document.getElementById('portalWorkspace');
+        if (workspace && workspace.style.display !== 'none') {
+            renderRoleWorkspace(role);
+            syncMobileRoleNav(role);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+    }
+    openLoginModal(role);
 };
 
 window.closeLoginModal = function() {
@@ -803,8 +953,11 @@ window.handleAuthSubmit = async function(e) {
         document.getElementById('mainDashboard').style.display = 'none';
         document.getElementById('portalWorkspace').style.display = 'block';
         document.body.classList.remove('landing-view');
+        syncMobileRoleNav(currentUser.role);
+        setWorkspaceBackVisibility(false);
         updateHeaderUserBadge();
         renderRoleWorkspace(role);
+        pushPlacementView('workspace', role);
     } else {
         const errorDiv = document.getElementById('loginError');
         const errorMessage = document.getElementById('loginErrorMessage');
@@ -835,13 +988,13 @@ function updateHeaderUserBadge() {
         <div class="notif-wrapper">
             <button type="button" class="notif-trigger" aria-label="${TRANSLATIONS[document.documentElement.lang === 'ta' ? 'ta' : 'en'].notifications}, ${unreadCount} unread" aria-expanded="${popoverIsOpen}" aria-controls="notificationPopover" onclick="toggleNotificationPopover(event)">
                 ${SVG_ICONS.bell}
-                <span class="notif-badge">${unreadCount}</span>
+                <span class="notif-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>
             </button>
             <section class="notif-popover" id="notificationPopover" role="dialog" aria-label="${TRANSLATIONS[document.documentElement.lang === 'ta' ? 'ta' : 'en'].notifications}"${popoverIsOpen ? '' : ' hidden'}>
                 ${notificationPanelMarkup(notifications)}
             </section>
         </div>`;
-    identityContainer.innerHTML = `<span class="header-role">${escapeHtml(roleLabel)} :</span><span class="header-name">${escapeHtml(currentUser.name)}</span>`;
+    identityContainer.innerHTML = `${SVG_ICONS.profile}<span class="header-role">${escapeHtml(roleLabel)} :</span><span class="header-name">${escapeHtml(currentUser.name)}</span>`;
     if (popoverIsOpen) animateSpringIn(badgeContainer.querySelector('.notif-popover'));
 }
 
@@ -856,6 +1009,27 @@ function relativeNotificationTime(value) {
     if (elapsed < 86400000) return `${Math.floor(elapsed / 3600000)}h ago`;
     const days = Math.floor(elapsed / 86400000);
     return days === 1 ? 'Yesterday' : `${days}d ago`;
+}
+
+function notificationDateTime(value) {
+    if (!value) return 'Time unavailable';
+    const timestamp = new Date(value);
+    if (Number.isNaN(timestamp.getTime())) return 'Time unavailable';
+    return timestamp.toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+}
+
+function notificationIconMarkup(notification) {
+    const id = String(notification.id || '');
+    if (id.startsWith('drive:') || id.startsWith('system-drive:')) return SVG_ICONS.recruiter;
+    if (id.startsWith('recruiter-application:')) return SVG_ICONS.student;
+    if (id.startsWith('alert:')) return SVG_ICONS.credentials;
+    return SVG_ICONS.check;
 }
 
 function buildNotifications() {
@@ -961,12 +1135,15 @@ function notificationPanelMarkup(notifications) {
     const visibleNotifications = activeNotificationTab === 'UNREAD' ? unreadNotifications : notifications;
     const items = visibleNotifications.map(notification => {
         const unread = !readNotificationIds.has(notification.id);
+        const timestamp = notification.timestamp ? escapeHtml(notification.timestamp) : '';
         return `
             <button type="button" class="notif-item${unread ? ' is-unread' : ''}" onclick="markNotificationRead('${escapeHtml(notification.id)}')">
                 <span class="notif-avatar" aria-hidden="true">${escapeHtml(notification.avatar || 'P')}</span>
+                <span class="notif-mobile-type-icon" aria-hidden="true">${notificationIconMarkup(notification)}</span>
                 <span class="notif-item-content">
                     <strong class="notif-item-heading">${escapeHtml(notification.headline)}</strong>
                     <span class="notif-item-subtitle">${escapeHtml(notification.subtitle || '')}</span>
+                    <time class="notif-mobile-datetime"${timestamp ? ` datetime="${timestamp}"` : ''}>${escapeHtml(notificationDateTime(notification.timestamp))}</time>
                 </span>
                 <span class="notif-item-meta">
                     <time class="notif-item-time">${relativeNotificationTime(notification.timestamp)}</time>
@@ -976,6 +1153,7 @@ function notificationPanelMarkup(notifications) {
     }).join('');
 
     return `
+        <div class="notif-panel-card">
         <header class="notif-popover-header">
             <div class="notif-header-top">
                 <h2>${escapeHtml(TRANSLATIONS[document.documentElement.lang === 'ta' ? 'ta' : 'en'].notifications)}</h2>
@@ -986,10 +1164,17 @@ function notificationPanelMarkup(notifications) {
                 <button type="button" role="tab" aria-selected="${activeNotificationTab === 'UNREAD'}" class="notif-tab${activeNotificationTab === 'UNREAD' ? ' is-active' : ''}" onclick="selectNotificationTab('UNREAD')">Unread <span>${unreadNotifications.length}</span></button>
             </div>
         </header>
-        <div class="notif-list" data-lenis-prevent>${items || `<p class="notif-empty">${activeNotificationTab === 'UNREAD' ? 'You are all caught up.' : 'No notifications yet.'}</p>`}</div>
+        <div class="notif-list" data-lenis-prevent>${items || `
+            <div class="notif-empty">
+                <span class="notif-mobile-empty-icon" aria-hidden="true">${SVG_ICONS.bell}</span>
+                <span class="notif-empty-desktop">${activeNotificationTab === 'UNREAD' ? 'You are all caught up.' : 'No notifications yet.'}</span>
+                <strong>${activeNotificationTab === 'UNREAD' ? 'You are all caught up.' : 'No notifications yet.'}</strong>
+                <span>${activeNotificationTab === 'UNREAD' ? 'There are no unread notifications.' : 'New placement updates will appear here.'}</span>
+            </div>`}</div>
         <footer class="notif-popover-footer">
             <button type="button" class="notif-clear" onclick="clearAllNotifications()"${notifications.length ? '' : ' disabled'}>${escapeHtml(TRANSLATIONS[document.documentElement.lang === 'ta' ? 'ta' : 'en'].clearAll)}</button>
-        </footer>`;
+        </footer>
+        </div>`;
 }
 
 window.closeNotificationPopover = function() {
@@ -1056,7 +1241,7 @@ function renderRoleWorkspace(role) {
     const requestId = ++workspaceRequestId;
     container.dataset.managementModule = '';
     container.dataset.animated = 'false';
-    document.getElementById('workspaceBackButton').hidden = false;
+    setWorkspaceBackVisibility(false);
     container.innerHTML = '';
     renderRoleView(role, container, requestId);
     animateWorkspaceContent(container);
@@ -1098,8 +1283,10 @@ function renderStudentPortalView(container, requestId = workspaceRequestId) {
     const jobs = APP_STATE.jobs;
     const applications = APP_STATE.applications;
     
-    const studentUid = String(currentUser.username || currentUser.id);
-    const myApps = applications.filter(a => String(a.student_id || a.studentId) === studentUid);
+    const studentUid = String(currentUser.username || currentUser.id).toLowerCase();
+    const myApps = applications.filter(a =>
+        String(a.student_id || a.studentId).toLowerCase() === studentUid
+    );
 
     container.innerHTML = `
         <h2 class="dashboard-title">Student Personal Workspace - ${escapeHtml(currentUser.name)}</h2>
@@ -1133,10 +1320,17 @@ function renderStudentPortalView(container, requestId = workspaceRequestId) {
         </div>
 
         <div class="table-card" style="margin-top:24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="student-drive-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                 <h3 style="margin:0;">Eligible Campus Drives</h3>
-                <span class="applied-jobs-summary" data-applied-count>Applied Jobs: <span class="applied-count-value" data-count-value="${myApps.length}">${myApps.length}</span></span>
+                <div class="student-drive-toolbar-actions" style="display:flex; align-items:center; gap:12px;">
+                    <label class="module-search-wrap" for="studentDriveSearch">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg>
+                        <input id="studentDriveSearch" class="module-search-input" type="text" placeholder="Search company, job, package, date, or status..." autocomplete="off">
+                    </label>
+                    <span class="applied-jobs-summary" data-applied-count>Applied Jobs: <span class="applied-count-value" data-count-value="${myApps.length}">${myApps.length}</span></span>
+                </div>
             </div>
+            <div class="student-drive-table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -1149,7 +1343,10 @@ function renderStudentPortalView(container, requestId = workspaceRequestId) {
                 </thead>
                 <tbody>
                     ${jobs.length > 0 ? jobs.map(j => {
-                        const existing = applications.find(a => (a.job_id || a.jobId) == j.id && String(a.student_id || a.studentId) === studentUid);
+                        const existing = applications.find(a =>
+                            (a.job_id || a.jobId) == j.id
+                            && String(a.student_id || a.studentId).toLowerCase() === studentUid
+                        );
                         const compDisplay = (j.company && j.company !== 'null' && j.company.trim() !== '') ? j.company : (j.recruiter_id || 'Company not specified');
                         
                         let statusBtn = `<button class="btn-portal apply-button" onclick="applyForDrive(this, ${j.id}, '${j.title}', '${compDisplay}', '${j.recruiter_id || j.recruiterId}')">Apply</button>`;
@@ -1158,8 +1355,16 @@ function renderStudentPortalView(container, requestId = workspaceRequestId) {
                             statusBtn = studentStatusText(existing.status);
                         }
 
+                        const applicationStatus = existing ? String(existing.status || 'PENDING').toUpperCase() : '';
+                        const driveSearchData = [
+                            compDisplay,
+                            j.title || '',
+                            j.salary || '',
+                            j.posted_date || '',
+                            existing ? `Applied · ${applicationStatus}` : 'Apply'
+                        ].join(' ').trim().toLowerCase();
                         return `
-                            <tr>
+                        <tr data-drive-search="${escapeHtml(driveSearchData)}">
                                 <td><strong>${compDisplay}</strong></td>
                                 <td>${j.title}</td>
                                 <td><strong class="table-value package-value">${escapeHtml(j.salary)}</strong></td>
@@ -1170,7 +1375,26 @@ function renderStudentPortalView(container, requestId = workspaceRequestId) {
                     }).join('') : '<tr><td colspan="5" style="text-align:center;">No active job drives.</td></tr>'}
                 </tbody>
             </table>
+            </div>
         </div>`;
+
+    let driveSearchTimer;
+    container.querySelector('#studentDriveSearch')?.addEventListener('input', event => {
+        window.clearTimeout(driveSearchTimer);
+        driveSearchTimer = window.setTimeout(() => {
+            credentialPage = 1;
+            const searchText = String(event.target.value || '').trim().toLowerCase();
+            const rows = [...container.querySelectorAll('.student-drive-table-wrap tbody tr[data-drive-search]')];
+            let visibleCount = 0;
+            rows.forEach(row => {
+                const searchable = String(row.dataset.driveSearch || '').trim().toLowerCase();
+                const matches = !searchText || searchable.includes(searchText);
+                row.hidden = !matches;
+                if (matches) visibleCount++;
+            });
+            showSearchEmptyState(container.querySelector('.student-drive-table-wrap table'), visibleCount, 5);
+        }, 120);
+    });
 }
 
 function studentStatusText(status) {
@@ -1178,14 +1402,30 @@ function studentStatusText(status) {
     const statusClass = normalizedStatus === 'SELECTED'
         ? 'selected'
         : normalizedStatus === 'REJECTED' ? 'rejected' : 'pending';
-    const label = normalizedStatus === 'PENDING' ? 'Applied (PENDING)' : normalizedStatus;
+    const label = `Applied · ${normalizedStatus}`;
     return `<span class="student-status student-status-${statusClass}"><svg viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4"/></svg>${escapeHtml(label)}</span>`;
+}
+
+function showSearchEmptyState(table, visibleCount, colspan) {
+    if (!table) return;
+    const existing = table.querySelector('.search-empty-state');
+    if (visibleCount > 0) {
+        existing?.remove();
+        return;
+    }
+    if (existing) return;
+    const row = table.insertRow(-1);
+    row.className = 'search-empty-state';
+    const cell = row.insertCell();
+    cell.colSpan = colspan;
+    cell.textContent = 'No records match your search.';
+    cell.style.textAlign = 'center';
 }
 
 window.applyForDrive = async function(button, jobId, title, company, recruiterId) {
     const actionId = `apply:${jobId}`;
     if (!beginAction(button, 'Applying...', actionId)) return;
-    const studentUid = String(currentUser.username || currentUser.id);
+    const studentUid = String(currentUser.username || currentUser.id).toLowerCase();
     const row = button && button.closest('tr');
     const statusCell = row && row.cells[row.cells.length - 1];
     const previousCell = statusCell && statusCell.innerHTML;
@@ -1247,7 +1487,9 @@ window.applyForDrive = async function(button, jobId, title, company, recruiterId
 function updateAppliedCount(studentUid) {
     const count = document.querySelector('[data-applied-count]');
     if (count) {
-        const applied = APP_STATE.applications.filter(app => String(app.student_id || app.studentId) === studentUid).length;
+        const applied = APP_STATE.applications.filter(app =>
+            String(app.student_id || app.studentId).toLowerCase() === studentUid
+        ).length;
         const value = count.querySelector('.applied-count-value');
         if (value) {
             window.gsap && window.gsap.killTweensOf(value);
@@ -1692,6 +1934,7 @@ window.goBackToMgmtHub = function() {
     const container = document.getElementById('workspaceContent');
     container.dataset.managementModule = '';
     container.dataset.animated = 'false';
+    setWorkspaceBackVisibility(false);
     renderManagementMainHub(container);
     animateWorkspaceContent(container);
     animateStatCounters(container);
@@ -1700,41 +1943,388 @@ window.goBackToMgmtHub = function() {
 window.handleWorkspaceBack = function() {
     const container = document.getElementById('workspaceContent');
     if (currentUser && currentUser.role === 'MANAGEMENT' && container.dataset.managementModule) {
-        window.goBackToMgmtHub();
+        if (window.matchMedia('(max-width: 768px)').matches) history.back();
+        else window.goBackToMgmtHub();
         return;
     }
-    window.logoutToMainDashboard();
+    if (!window.matchMedia('(max-width: 768px)').matches) window.logoutToMainDashboard();
 };
 
+const CREDENTIALS_PAGE_SIZE = 10;
+let credentialActiveTab = 'STUDENT';
+let credentialPage = 1;
+
+function accountRole(user) {
+    return String(user.role_name || user.role || (
+        user.role_id === 1 ? 'TPO_ADMIN'
+        : user.role_id === 2 ? 'STUDENT'
+        : user.role_id === 3 ? 'RECRUITER'
+        : user.role_id === 4 ? 'MANAGEMENT'
+        : 'UNKNOWN'
+    )).toUpperCase();
+}
+
+function filteredCredentialAccounts() {
+    const searchText = String(document.getElementById('credentialSearch')?.value || '').trim().toLowerCase();
+    const accounts = Array.isArray(APP_STATE.users) ? APP_STATE.users : [];
+    return accounts.filter(user => {
+        const role = accountRole(user);
+        const matchesRole = credentialActiveTab === 'ALL'
+            || (credentialActiveTab === 'TPO' && (role === 'TPO_ADMIN' || role === 'TPO'))
+            || role === credentialActiveTab;
+        const searchable = [
+            user.user_email || user.username || '',
+            user.user_name || user.name || '',
+            user.department || user.dept || ''
+        ].join(' ').toLowerCase();
+        return matchesRole && (!searchText || searchable.includes(searchText));
+    });
+}
+
+function credentialSearchPlaceholder() {
+    if (credentialActiveTab === 'STUDENT') return 'Search student by name, ID, or dept...';
+    if (credentialActiveTab === 'RECRUITER') return 'Search recruiter by name or ID...';
+    if (credentialActiveTab === 'TPO') return 'Search TPO by name or ID...';
+    if (credentialActiveTab === 'MANAGEMENT') return 'Search management by name or ID...';
+    return 'Search accounts by name or ID...';
+}
+
 function credentialRows(userAccounts) {
-    return userAccounts.length > 0 ? userAccounts.map(u => {
-        const uId = u.user_email || u.username;
-        const uName = u.user_name || u.name;
-        const uRole = u.role_name || u.role || (u.role_id === 1 ? 'MANAGEMENT' : (u.role_id === 3 ? 'RECRUITER' : (u.role_id === 4 ? 'TPO_ADMIN' : 'STUDENT')));
-        const uPassword = u.password ?? u.assignedPassword ?? '';
-        return `
-            <tr>
-                <td><strong>${escapeHtml(uId)}</strong></td>
-                <td>${escapeHtml(uName)}</td>
-                <td><strong class="role-value">${escapeHtml(uRole)}</strong></td>
-                <td><code>${escapeHtml(uPassword)}</code></td>
-                <td>
-                    <button class="btn-inline-action" data-user-id="${escapeHtml(uId)}" onclick="deleteUserAccount(this, this.dataset.userId)">Delete</button>
-                </td>
-            </tr>
-        `;
-    }).join('') : '<tr><td colspan="5" style="text-align:center;">No user accounts found in Database.</td></tr>';
+    const role = credentialActiveTab;
+    const total = userAccounts.length;
+    const totalPages = Math.max(1, Math.ceil(total / CREDENTIALS_PAGE_SIZE));
+    credentialPage = Math.min(credentialPage, totalPages);
+    const start = total === 0 ? 0 : (credentialPage - 1) * CREDENTIALS_PAGE_SIZE;
+    const pageRows = userAccounts.slice(start, start + CREDENTIALS_PAGE_SIZE);
+
+    if (!pageRows.length) {
+        const colspan = role === 'STUDENT' ? 7 : 5;
+        return `<tr><td colspan="${colspan}" class="credential-empty-state">No records found</td></tr>`;
+    }
+
+    if (role === 'STUDENT') {
+        return pageRows.map(user => {
+            const userId = user.user_email || user.username || '';
+            const name = user.user_name || user.name || '';
+            const rollNo = user.roll_number || user.rollNo || user.registration_number || user.registerNo || '—';
+            const department = user.department || user.dept || '—';
+            const batch = user.batch || user.year || user.batch_year || '—';
+            const password = user.password ?? user.assignedPassword ?? '—';
+            const isProtected = accountRole(user) === 'MANAGEMENT' || String(userId).toLowerCase() === 'admin';
+            return `<tr>
+                <td><strong>${escapeHtml(userId)}</strong></td>
+                <td>${escapeHtml(name)}</td>
+                <td>${escapeHtml(String(rollNo))}</td>
+                <td>${escapeHtml(String(department))}</td>
+                <td>${escapeHtml(String(batch))}</td>
+                <td><code>${escapeHtml(password)}</code></td>
+                <td><div class="credential-actions">
+                        ${isProtected
+                            ? '<span class="admin-protected-label">Admin (Protected)</span>'
+                            : `<button type="button" class="credential-delete-link" data-action="delete-credential" data-user-id="${escapeHtml(userId)}">Delete</button>`}
+                </div></td>
+            </tr>`;
+        }).join('');
+    }
+
+    if (role === 'RECRUITER') {
+        return pageRows.map(user => {
+            const userId = user.user_email || user.username || '';
+            const name = user.user_name || user.name || '';
+            const company = user.company_name || user.company || '—';
+            const password = user.password ?? user.assignedPassword ?? '—';
+            const isProtected = accountRole(user) === 'MANAGEMENT' || String(userId).toLowerCase() === 'admin';
+            return `<tr>
+                <td><strong>${escapeHtml(userId)}</strong></td>
+                <td>${escapeHtml(name)}</td>
+                <td>${escapeHtml(String(company))}</td>
+                <td><code>${escapeHtml(password)}</code></td>
+                <td><div class="credential-actions">
+                    ${isProtected
+                        ? '<span class="admin-protected-label">Admin (Protected)</span>'
+                        : `<button type="button" class="credential-delete-link" data-action="delete-credential" data-user-id="${escapeHtml(userId)}">Delete</button>`}
+                </div></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function paginationItems(current, total) {
+        if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+        const items = [1];
+        if (current > 4) items.push('...');
+        for (let page = Math.max(2, current - 1); page <= Math.min(total - 1, current + 1); page++) items.push(page);
+        if (current < total - 3) items.push('...');
+        items.push(total);
+        return items;
+    }
+
+    function renderCredentialTable() {
+        if (!document.getElementById('credentialsTable')) return;
+        const allAccounts = APP_STATE.users || [];
+            console.log('[System Accounts] live payload:', {
+                total: allAccounts.length,
+                activeTab: credentialActiveTab,
+                students: allAccounts.filter(user => accountRole(user) === 'STUDENT').length,
+                recruiters: allAccounts.filter(user => accountRole(user) === 'RECRUITER').length,
+                tpo: allAccounts.filter(user => accountRole(user) === 'TPO_ADMIN' || accountRole(user) === 'TPO').length,
+                management: allAccounts.filter(user => accountRole(user) === 'MANAGEMENT').length
+            });
+        const filtered = filteredCredentialAccounts();
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / CREDENTIALS_PAGE_SIZE));
+        credentialPage = Math.min(credentialPage, totalPages);
+        const start = total === 0 ? 0 : (credentialPage - 1) * CREDENTIALS_PAGE_SIZE + 1;
+        const end = total === 0 ? 0 : Math.min(credentialPage * CREDENTIALS_PAGE_SIZE, total);
+        const roleLabel = credentialActiveTab === 'ALL' ? 'accounts'
+            : credentialActiveTab === 'STUDENT' ? 'students'
+            : credentialActiveTab === 'RECRUITER' ? 'recruiters'
+            : credentialActiveTab === 'TPO' ? 'TPO accounts'
+            : 'management accounts';
+
+        const search = document.getElementById('credentialSearch');
+        if (search) search.placeholder = credentialSearchPlaceholder();
+
+        const studentCount = allAccounts.filter(user => accountRole(user) === 'STUDENT').length;
+        const recruiterCount = allAccounts.filter(user => accountRole(user) === 'RECRUITER').length;
+        const tpoCount = allAccounts.filter(user => accountRole(user) === 'TPO_ADMIN' || accountRole(user) === 'TPO').length;
+        const managementCount = allAccounts.filter(user => accountRole(user) === 'MANAGEMENT').length;
+        const allCount = allAccounts.length;
+        const allLabel = document.getElementById('allCredentialCount');
+        if (allLabel) allLabel.textContent = `All Accounts (${allCount})`;
+        const countLabel = document.getElementById('studentCredentialCount');
+        if (countLabel) countLabel.textContent = `Student (${studentCount})`;
+        const recruiterLabel = document.getElementById('recruiterCredentialCount');
+        if (recruiterLabel) recruiterLabel.textContent = `Recruiter (${recruiterCount})`;
+        const tpoLabel = document.getElementById('tpoCredentialCount');
+        if (tpoLabel) tpoLabel.textContent = `TPO (${tpoCount})`;
+        const managementLabel = document.getElementById('managementCredentialCount');
+        if (managementLabel) managementLabel.textContent = `Management (${managementCount})`;
+
+        const head = document.getElementById('credentialsTableHead');
+        if (head) {
+            if (credentialActiveTab === 'STUDENT') {
+                head.innerHTML = '<tr><th>USER ID</th><th>STUDENT NAME</th><th>ROLL NO / REGISTER NO</th><th>DEPARTMENT</th><th>BATCH / YEAR</th><th>ASSIGN PASSWORD</th><th>ACTION</th></tr>';
+            } else if (credentialActiveTab === 'RECRUITER') {
+                head.innerHTML = '<tr><th>USER ID</th><th>FULL NAME</th><th>COMPANY NAME</th><th>ASSIGN PASSWORD</th><th>ACTION</th></tr>';
+            } else {
+                head.innerHTML = '<tr><th>USER ID</th><th>FULL NAME</th><th>ASSIGNED ROLE TYPE</th><th>ASSIGNED PASSWORD</th><th>ACTION</th></tr>';
+            }
+        }
+        const body = document.getElementById('credentialsTableBody');
+        if (body) body.innerHTML = credentialRows(filtered);
+
+        const summary = document.getElementById('credentialPageSummary');
+        if (summary) summary.innerHTML = `<span>Showing ${start}-${end} of ${total} ${roleLabel}</span><span>Page ${credentialPage} of ${totalPages}</span>`;
+        const toolbarCount = document.getElementById('credentialToolbarCount');
+        if (toolbarCount) toolbarCount.textContent = `Showing ${start}-${end} of ${total} ${roleLabel}`;
+
+        const pagination = document.getElementById('credentialPagination');
+        if (pagination) {
+            pagination.innerHTML = `
+                <button type="button" class="credential-page-arrow" data-page="${Math.max(1, credentialPage - 1)}" aria-label="Previous page">&lt;</button>
+                ${paginationItems(credentialPage, totalPages).map(item => item === '...'
+                    ? '<span class="credential-page-ellipsis">...</span>'
+                    : `<button type="button" class="credential-page-btn ${item === credentialPage ? 'active' : ''}" data-page="${item}" aria-label="Page ${item}">${item}</button>`
+                ).join('')}
+                <button type="button" class="credential-page-arrow" data-page="${Math.min(totalPages, credentialPage + 1)}" aria-label="Next page">&gt;</button>`;
+            pagination.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => {
+                credentialPage = Number(button.dataset.page);
+                renderCredentialTable();
+            }));
+        }
+    }
+
+    window.viewCredentialAccount = function(userId) {
+        const user = (APP_STATE.users || []).find(item => String(item.user_email || item.username) === String(userId));
+        if (!user) return;
+        const role = accountRole(user);
+        const details = [
+            ['User ID', user.user_email || user.username || '—'],
+            ['Full Name', user.user_name || user.name || '—'],
+            ['Role', role],
+            ['Password', user.password ?? user.assignedPassword ?? '—'],
+            ['Department', user.department || user.dept || '—'],
+            ['CGPA', user.cgpa || '—'],
+            ['Roll / Register No', user.roll_number || user.rollNo || user.registration_number || user.registerNo || '—'],
+            ['Batch / Year', user.batch || user.year || user.batch_year || '—']
+        ];
+        document.getElementById('credentialAccountModal')?.remove();
+        document.body.insertAdjacentHTML('beforeend', `
+            <div class="credential-modal-backdrop" id="credentialAccountModal">
+                <div class="credential-modal" role="dialog" aria-modal="true" aria-labelledby="credentialModalTitle">
+                    <div class="credential-modal-header"><h3 id="credentialModalTitle">Account Profile</h3><button type="button" class="credential-modal-close" onclick="closeCredentialModal()" aria-label="Close">&times;</button></div>
+                    <div class="credential-modal-details">${details.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`).join('')}</div>
+                </div>
+            </div>`);
+    };
+
+    return pageRows.map(user => {
+        const userId = user.user_email || user.username || '';
+        const name = user.user_name || user.name || '';
+        const roleName = accountRole(user);
+        const password = user.password ?? user.assignedPassword ?? '—';
+        const isProtected = roleName === 'MANAGEMENT' || String(userId).toLowerCase() === 'admin';
+        return `<tr>
+            <td><strong>${escapeHtml(userId)}</strong></td>
+            <td>${escapeHtml(name)}</td>
+            <td><strong class="role-value">${escapeHtml(roleName)}</strong></td>
+            <td><code>${escapeHtml(password)}</code></td>
+            <td><div class="credential-actions">
+                ${isProtected
+                    ? '<span class="admin-protected-label">Admin (Protected)</span>'
+                    : `<button type="button" class="credential-delete-link" data-action="delete-credential" data-user-id="${escapeHtml(userId)}">Delete</button>`}
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function paginationItemsForCredentials(current, total) {
+    if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+    const items = [1];
+    if (current > 4) items.push('...');
+    for (let page = Math.max(2, current - 1); page <= Math.min(total - 1, current + 1); page++) items.push(page);
+    if (current < total - 3) items.push('...');
+    if (total > 1) items.push(total);
+    return items;
+}
+
+function renderCredentialTable() {
+    if (!document.getElementById('credentialsTable')) return;
+    const allAccounts = Array.isArray(APP_STATE.users) ? APP_STATE.users : [];
+    const filtered = filteredCredentialAccounts();
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / CREDENTIALS_PAGE_SIZE));
+    credentialPage = Math.min(credentialPage, totalPages);
+    const start = total === 0 ? 0 : (credentialPage - 1) * CREDENTIALS_PAGE_SIZE + 1;
+    const end = total === 0 ? 0 : Math.min(credentialPage * CREDENTIALS_PAGE_SIZE, total);
+    const roleLabel = credentialActiveTab === 'ALL' ? 'accounts'
+        : credentialActiveTab === 'STUDENT' ? 'students'
+        : credentialActiveTab === 'RECRUITER' ? 'recruiters'
+        : credentialActiveTab === 'TPO' ? 'TPO accounts'
+        : 'management accounts';
+
+    const search = document.getElementById('credentialSearch');
+    if (search) search.placeholder = credentialSearchPlaceholder();
+
+    const counts = {
+        ALL: allAccounts.length,
+        STUDENT: allAccounts.filter(user => accountRole(user) === 'STUDENT').length,
+        RECRUITER: allAccounts.filter(user => accountRole(user) === 'RECRUITER').length,
+        TPO: allAccounts.filter(user => ['TPO', 'TPO_ADMIN'].includes(accountRole(user))).length,
+        MANAGEMENT: allAccounts.filter(user => accountRole(user) === 'MANAGEMENT').length
+    };
+    const countElements = {
+        allCredentialCount: `All Accounts (${counts.ALL})`,
+        studentCredentialCount: `Student (${counts.STUDENT})`,
+        recruiterCredentialCount: `Recruiter (${counts.RECRUITER})`,
+        tpoCredentialCount: `TPO (${counts.TPO})`,
+        managementCredentialCount: `Management (${counts.MANAGEMENT})`
+    };
+    Object.entries(countElements).forEach(([id, text]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = text;
+    });
+
+    const head = document.getElementById('credentialsTableHead');
+    if (head) {
+        if (credentialActiveTab === 'STUDENT') {
+            head.innerHTML = '<tr><th>USER ID</th><th>STUDENT NAME</th><th>ROLL NO / REGISTER NO</th><th>DEPARTMENT</th><th>BATCH / YEAR</th><th>ASSIGN PASSWORD</th><th>ACTION</th></tr>';
+        } else if (credentialActiveTab === 'RECRUITER') {
+            head.innerHTML = '<tr><th>USER ID</th><th>FULL NAME</th><th>COMPANY NAME</th><th>ASSIGN PASSWORD</th><th>ACTION</th></tr>';
+        } else {
+            head.innerHTML = '<tr><th>USER ID</th><th>FULL NAME</th><th>ASSIGNED ROLE TYPE</th><th>ASSIGNED PASSWORD</th><th>ACTION</th></tr>';
+        }
+    }
+
+    const body = document.getElementById('credentialsTableBody');
+    if (body) body.innerHTML = credentialRows(filtered);
+
+    const summary = document.getElementById('credentialPageSummary');
+    if (summary) summary.innerHTML = `<span>Showing ${start}-${end} of ${total} ${roleLabel}</span><span>Page ${credentialPage} of ${totalPages}</span>`;
+    const toolbarCount = document.getElementById('credentialToolbarCount');
+    if (toolbarCount) toolbarCount.textContent = `Showing ${start}-${end} of ${total} ${roleLabel}`;
+
+    const pagination = document.getElementById('credentialPagination');
+    if (pagination) {
+        pagination.innerHTML = `
+            <button type="button" class="credential-page-arrow" data-page="${Math.max(1, credentialPage - 1)}" aria-label="Previous page">&lt;</button>
+            ${paginationItemsForCredentials(credentialPage, totalPages).map(item => item === '...'
+                ? '<span class="credential-page-ellipsis">...</span>'
+                : `<button type="button" class="credential-page-btn ${item === credentialPage ? 'active' : ''}" data-page="${item}" aria-label="Page ${item}">${item}</button>`
+            ).join('')}
+            <button type="button" class="credential-page-arrow" data-page="${Math.min(totalPages, credentialPage + 1)}" aria-label="Next page">&gt;</button>`;
+        pagination.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => {
+            credentialPage = Number(button.dataset.page);
+            renderCredentialTable();
+        }));
+    }
+}
+
+window.renderCredentialTable = renderCredentialTable;
+
+function renderAssignCredentialFields() {
+    const role = document.getElementById('new_role')?.value || '';
+    const fields = document.getElementById('assignCredentialFields');
+    if (!fields) return;
+
+    const roleField = `
+        <div class="assign-field">
+            <label for="new_role">Role Type</label>
+            <select id="new_role" class="input-field-custom assign-field-control" required>
+                <option value="">-- Select Role Type --</option>
+                <option value="STUDENT"${role === 'STUDENT' ? ' selected' : ''}>Student</option>
+                <option value="RECRUITER"${role === 'RECRUITER' ? ' selected' : ''}>Recruiter</option>
+                <option value="TPO_ADMIN"${role === 'TPO_ADMIN' ? ' selected' : ''}>Placement Officer (TPO)</option>
+            </select>
+        </div>`;
+    const userIdField = `
+        <div class="assign-field">
+            <label for="new_id">User ID</label>
+            <input type="text" id="new_id" placeholder="Assign User ID" class="input-field-custom assign-field-control" required>
+        </div>`;
+    const passwordField = `
+        <div class="assign-field">
+            <label for="new_pass">Assign Password</label>
+            <input type="password" id="new_pass" placeholder="Assign Password" class="input-field-custom assign-field-control" required>
+        </div>`;
+
+    if (role === 'STUDENT') {
+        fields.innerHTML = roleField + userIdField + `
+            <div class="assign-field"><label for="new_student_name">Student Name</label><input type="text" id="new_student_name" placeholder="Student Name" class="input-field-custom assign-field-control" required></div>
+            <div class="assign-field"><label for="new_roll_no">Roll No / Register No</label><input type="text" id="new_roll_no" placeholder="Roll No / Register No" class="input-field-custom assign-field-control"></div>
+            <div class="assign-field"><label for="new_department">Department</label><select id="new_department" class="input-field-custom assign-field-control"><option value="">Select Department</option><option>B.E. Computer Science &amp; Engg</option><option>B.Tech Information Technology</option><option>ECE</option><option>EEE</option><option>Mechanical</option><option>Civil</option></select></div>
+            <div class="assign-field"><label for="new_batch_year">Batch / Year</label><input type="text" id="new_batch_year" placeholder="2023 - 2027" class="input-field-custom assign-field-control"></div>
+            <div class="assign-field"><label for="new_status">Status / Action</label><select id="new_status" class="input-field-custom assign-field-control"><option value="Active" selected>Active</option><option value="Inactive">Inactive</option></select></div>
+            ${passwordField}
+            <div class="assign-submit-field"><button type="submit" class="assign-create-button">Create Credential</button></div>`;
+    } else if (role === 'RECRUITER') {
+        fields.innerHTML = roleField + userIdField + `
+            <div class="assign-field"><label for="new_full_name">Full Name</label><input type="text" id="new_full_name" placeholder="Full Name" class="input-field-custom assign-field-control" required></div>
+            <div class="assign-field"><label for="new_company_name">Company Name</label><input type="text" id="new_company_name" placeholder="Company Name" class="input-field-custom assign-field-control"></div>
+            ${passwordField}
+            <div class="assign-submit-field"><button type="submit" class="assign-create-button">Create Credential</button></div>`;
+    } else {
+        fields.innerHTML = roleField + userIdField + `
+            <div class="assign-field"><label for="new_full_name">Full Name</label><input type="text" id="new_full_name" placeholder="Full Name" class="input-field-custom assign-field-control" required></div>
+            ${passwordField}
+            <div class="assign-submit-field"><button type="submit" class="assign-create-button">Create Credential</button></div>`;
+    }
+
+    document.getElementById('new_role')?.addEventListener('change', () => {
+        renderAssignCredentialFields();
+    });
 }
 
 window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
     const container = document.getElementById('workspaceContent');
     const requestId = ++workspaceRequestId;
-    document.getElementById('workspaceBackButton').hidden = false;
+    setWorkspaceBackVisibility(true);
     if (!isRevalidation) container.dataset.animated = 'false';
     if (container) {
         container.innerHTML = '';
         container.dataset.managementModule = type;
     }
+    if (!isRevalidation) pushPlacementView('management-module', 'MANAGEMENT', type);
     const userAccounts = APP_STATE.users;
     const applications = APP_STATE.applications;
     const jobs = APP_STATE.jobs;
@@ -1742,39 +2332,129 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
     if (type === 'CREDENTIALS') {
         container.innerHTML = `
             <h2 class="dashboard-title">Issue / Create Credentials</h2>
-            <div class="form-card">
+            <div class="form-card assign-credentials-card">
                 <h3>Assign Credentials</h3>
-                <form id="createAccountForm" class="form-grid">
-                    <select id="new_role" class="input-field-custom" required>
-                        <option value="">-- Select Role Type --</option>
-                        <option value="STUDENT">Student</option>
-                        <option value="TPO_ADMIN">Placement Officer (TPO)</option>
-                        <option value="RECRUITER">Recruiter</option>
-                    </select>
-                    <input type="text" id="new_id" placeholder="Assign User ID" class="input-field-custom" required>
-                    <input type="text" id="new_name" placeholder="Full Name" class="input-field-custom" required>
-                    <input type="password" id="new_pass" placeholder="Assign Password" class="input-field-custom" required>
-                    <button type="submit" class="btn-portal">Create Credential</button>
+                <form id="createAccountForm" class="assign-credentials-grid">
+                    <div id="assignCredentialFields" class="assign-credentials-fields"></div>
                 </form>
             </div>
-            <div class="table-card" style="margin-top:24px;">
-                <h3>System Accounts (Live Database)</h3>
-                <table class="data-table">
-                    <thead><tr><th>USER ID</th><th>FULL NAME</th><th>ASSIGNED ROLE TYPE</th><th>ASSIGNED PASSWORD</th><th>ACTION</th></tr></thead>
-                    <tbody id="credentialsTableBody">${credentialRows(userAccounts)}</tbody>
-                </table>
+            <div class="table-card system-accounts-card" style="margin-top:24px;">
+                <div class="system-accounts-header">
+                    <h3>System Accounts (Live Database)</h3>
+                    <div class="credential-toolbar-right">
+                        <label class="credential-search-wrap" for="credentialSearch">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg>
+                            <input id="credentialSearch" type="text" class="credential-filter-control" placeholder="Search student by name, ID, or dept..." autocomplete="off">
+                        </label>
+                        <div class="credential-role-filter">
+                            <button type="button" id="credentialFilterToggle" class="credential-filter-button" aria-label="Filter accounts by role" aria-expanded="false">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v5l-4 2v-7Z"></path></svg>
+                            </button>
+                            <div id="credentialRoleMenu" class="credential-role-menu credential-filter-menu" hidden>
+                                <button type="button" data-role="ALL"><span id="allCredentialCount">All Accounts (562)</span></button>
+                                <button type="button" data-role="STUDENT"><span id="studentCredentialCount">Student (500)</span></button>
+                                <button type="button" data-role="RECRUITER"><span id="recruiterCredentialCount">Recruiter (54)</span></button>
+                                <button type="button" data-role="TPO"><span id="tpoCredentialCount">TPO (7)</span></button>
+                                <button type="button" data-role="MANAGEMENT"><span id="managementCredentialCount">Management (1)</span></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="credential-table-wrap">
+                    <table class="data-table credential-data-table" id="credentialsTable">
+                        <thead id="credentialsTableHead"></thead>
+                        <tbody id="credentialsTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="credential-pagination-footer">
+                    <div class="credential-page-summary" id="credentialPageSummary"></div>
+                    <div class="credential-pagination" id="credentialPagination"></div>
+                </div>
             </div>`;
 
+        renderAssignCredentialFields();
+        renderCredentialTable();
+        document.getElementById('credentialSearch')?.addEventListener('input', () => {
+            credentialPage = 1;
+            renderCredentialTable();
+        });
+        const filterToggle = document.getElementById('credentialFilterToggle');
+        const roleMenu = document.getElementById('credentialRoleMenu');
+        if (roleMenu) {
+            roleMenu.hidden = true;
+            roleMenu.classList.remove('is-open');
+        }
+        filterToggle?.setAttribute('aria-expanded', 'false');
+        roleMenu?.querySelectorAll('[data-role]').forEach(option => {
+            const isActive = option.dataset.role === credentialActiveTab;
+            option.classList.toggle('is-active', isActive);
+            option.setAttribute('aria-selected', String(isActive));
+        });
+        filterToggle?.addEventListener('click', event => {
+            event.stopPropagation();
+            if (!roleMenu) return;
+            const willOpen = roleMenu.hidden;
+            roleMenu.hidden = !willOpen;
+            roleMenu.classList.toggle('is-open', willOpen);
+            filterToggle.setAttribute('aria-expanded', String(willOpen));
+        });
+        roleMenu?.querySelectorAll('[data-role]').forEach(option => option.addEventListener('click', () => {
+            credentialActiveTab = option.dataset.role;
+            credentialPage = 1;
+            roleMenu.querySelectorAll('[data-role]').forEach(item => {
+                const isActive = item.dataset.role === credentialActiveTab;
+                item.classList.toggle('is-active', isActive);
+                item.setAttribute('aria-selected', String(isActive));
+            });
+            roleMenu.hidden = true;
+            roleMenu.classList.remove('is-open');
+            filterToggle?.setAttribute('aria-expanded', 'false');
+            renderCredentialTable();
+        }));
+        document.addEventListener('click', event => {
+            if (!roleMenu || roleMenu.hidden) return;
+            if (!roleMenu.contains(event.target) && !filterToggle?.contains(event.target)) {
+                roleMenu.hidden = true;
+                roleMenu.classList.remove('is-open');
+                filterToggle?.setAttribute('aria-expanded', 'false');
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !roleMenu || roleMenu.hidden) return;
+            roleMenu.hidden = true;
+            roleMenu.classList.remove('is-open');
+            filterToggle?.setAttribute('aria-expanded', 'false');
+            filterToggle?.focus();
+        });
+        const credentialBody = document.getElementById('credentialsTableBody');
+        if (credentialBody && !credentialBody.dataset.actionDelegationBound) {
+            credentialBody.dataset.actionDelegationBound = 'true';
+            credentialBody.addEventListener('click', event => {
+                const actionButton = event.target.closest('[data-action]');
+                if (!actionButton) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const userId = actionButton.dataset.userId;
+                if (!userId) return;
+                if (actionButton.dataset.action === 'delete-credential') {
+                    window.deleteUserAccount(actionButton, userId);
+                }
+            });
+        }
         document.getElementById('createAccountForm').onsubmit = async function(e) {
             e.preventDefault();
             const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
             const actionId = 'create-account';
             if (!beginAction(submitBtn, 'Saving...', actionId)) return;
+            const role = document.getElementById('new_role')?.value || '';
+            const fullName = role === 'STUDENT'
+                ? document.getElementById('new_student_name')?.value.trim() || ''
+                : document.getElementById('new_full_name')?.value.trim() || '';
             const payload = {
-                role: document.getElementById('new_role').value,
-                username: document.getElementById('new_id').value,
-                name: document.getElementById('new_name').value,
-                password: document.getElementById('new_pass').value
+                role,
+                username: document.getElementById('new_id')?.value.trim() || '',
+                name: fullName,
+                password: document.getElementById('new_pass')?.value || ''
             };
             const optimisticUser = {
                 user_email: payload.username,
@@ -1789,16 +2469,17 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
             APP_STATE.users = [...APP_STATE.users, optimisticUser];
             invalidateResource('/users');
             const rows = document.getElementById('credentialsTableBody');
-            if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+            if (document.getElementById('credentialsTableBody')) renderCredentialTable();
             e.currentTarget.reset();
             try {
                 const result = await postToServlet('/register', payload);
                 if (!result || result.status !== 'SUCCESS') {
                     APP_STATE.users = APP_STATE.users.filter(user => user !== optimisticUser);
-                    if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+                    if (document.getElementById('credentialsTableBody')) renderCredentialTable();
                     document.getElementById('new_role').value = payload.role;
+                    renderAssignCredentialFields();
                     document.getElementById('new_id').value = payload.username;
-                    document.getElementById('new_name').value = payload.name;
+                    document.getElementById(payload.role === 'STUDENT' ? 'new_student_name' : 'new_full_name').value = payload.name;
                     document.getElementById('new_pass').value = payload.password;
                     showToast(result && result.message ? result.message : 'Unable to create account.');
                     return;
@@ -1809,13 +2490,14 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
                 );
                 if (!persistedUser) throw new Error('Account creation was not confirmed by the PostgreSQL users table.');
                 APP_STATE.users = verifiedUsers;
-                if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+                if (document.getElementById('credentialsTableBody')) renderCredentialTable();
             } catch (error) {
                 APP_STATE.users = APP_STATE.users.filter(user => user !== optimisticUser);
-                if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+                if (document.getElementById('credentialsTableBody')) renderCredentialTable();
                 document.getElementById('new_role').value = payload.role;
+                renderAssignCredentialFields();
                 document.getElementById('new_id').value = payload.username;
-                document.getElementById('new_name').value = payload.name;
+                document.getElementById(payload.role === 'STUDENT' ? 'new_student_name' : 'new_full_name').value = payload.name;
                 document.getElementById('new_pass').value = payload.password;
                 showToast(error.message || 'Account creation could not be verified against PostgreSQL.');
             } finally {
@@ -1828,15 +2510,36 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
         container.innerHTML = `
             <h2 class="dashboard-title">Real-time Student Module Audit View</h2>
             <div class="table-card" style="margin-top:20px;">
+                <div class="audit-search-toolbar">
+                    <label class="module-search-wrap" for="studentAuditSearch">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg>
+                        <input id="studentAuditSearch" class="module-search-input" type="text" placeholder="Search user ID, roll no, name, department, CGPA, company, job, or status..." autocomplete="off">
+                    </label>
+                </div>
+                <div class="audit-table-wrap">
                 <table class="data-table audit-table">
                     <thead><tr><th>ROLL NO / USER ID</th><th>STUDENT NAME</th><th>DEPT</th><th>CGPA</th><th>APPLIED JOB DRIVES & LIVE STATUS</th></tr></thead>
                     <tbody>
                         ${studentAccs.length > 0 ? studentAccs.map(s => {
                             const sUid = String(s.user_email || s.username);
                             const sName = s.user_name || s.name || sUid;
-                            const apps = applications.filter(a => String(a.student_id || a.studentId) === sUid);
+                            const apps = applications.filter(a =>
+                                String(a.student_id || a.studentId).toLowerCase() === sUid.toLowerCase()
+                            );
+                            const searchData = [
+                                sUid,
+                                s.roll_number || s.register_number || s.rollNo || s.registerNo || '',
+                                sName,
+                                s.dept || s.department || '',
+                                s.cgpa || '',
+                                ...apps.flatMap(a => [
+                                    a.company || '',
+                                    a.role || '',
+                                    String(a.status || 'PENDING').toUpperCase()
+                                ])
+                            ].join(' ').toLowerCase();
                             return `
-                                <tr>
+                                <tr data-audit-search="${escapeHtml(searchData)}">
                                     <td><strong>${escapeHtml(sUid)}</strong></td>
                                     <td>${escapeHtml(sName)}</td>
                                     <td>${escapeHtml(s.dept || s.department || '')}</td>
@@ -1861,7 +2564,26 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
                         }).join('') : '<tr><td colspan="5" style="text-align:center;">No student accounts found.</td></tr>'}
                     </tbody>
                 </table>
+                </div>
             </div>`;
+
+        let auditSearchTimer;
+        container.querySelector('#studentAuditSearch')?.addEventListener('input', event => {
+            window.clearTimeout(auditSearchTimer);
+            auditSearchTimer = window.setTimeout(() => {
+                credentialPage = 1;
+                const searchText = String(event.target.value || '').trim().toLowerCase();
+                const rows = [...container.querySelectorAll('.audit-table tbody tr[data-audit-search]')];
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    const searchable = String(row.dataset.auditSearch || '').trim().toLowerCase();
+                    const matches = !searchText || searchable.includes(searchText);
+                    row.hidden = !matches;
+                    if (matches) visibleCount++;
+                });
+                showSearchEmptyState(container.querySelector('.audit-table'), visibleCount, 5);
+            }, 120);
+        });
     } 
     else if (type === 'RECRUITERS') {
         const recruiterAccs = userAccounts.filter(u => (u.role_name || u.role || (u.role_id === 3 ? 'RECRUITER' : '')) === 'RECRUITER');
@@ -1928,6 +2650,14 @@ window.loadMgmtSubModule = function(type, button, isRevalidation = false) {
 };
 
 window.deleteUserAccount = async function(button, userId) {
+    const protectedUser = (APP_STATE.users || []).find(user =>
+        String(user.user_email || user.username) === String(userId)
+    );
+    if (protectedUser &&
+        (accountRole(protectedUser) === 'MANAGEMENT' || String(userId).toLowerCase() === 'admin')) {
+        showToast('Admin account is protected.');
+        return;
+    }
     const actionId = `delete-user:${userId}`;
     if (!beginAction(button, 'Deleting...', actionId)) return;
     let previousIndex = -1;
@@ -1941,12 +2671,12 @@ window.deleteUserAccount = async function(button, userId) {
         APP_STATE.users = APP_STATE.users.filter(user => user !== previousUser);
         invalidateResource('/users');
         rows = document.getElementById('credentialsTableBody');
-        if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+        if (document.getElementById('credentialsTableBody')) renderCredentialTable();
         const result = await postToServlet('/delete-user', { userId: userId });
         if (!result || result.status !== 'SUCCESS') {
             APP_STATE.users = [...APP_STATE.users];
             APP_STATE.users.splice(Math.min(previousIndex, APP_STATE.users.length), 0, previousUser);
-            if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+            if (document.getElementById('credentialsTableBody')) renderCredentialTable();
             showToast(result && result.message ? result.message : 'Unable to delete account.');
             return;
         }
@@ -1955,14 +2685,14 @@ window.deleteUserAccount = async function(button, userId) {
             throw new Error('Account deletion was not confirmed by the PostgreSQL users table.');
         }
         APP_STATE.users = verifiedUsers;
-        if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+        if (document.getElementById('credentialsTableBody')) renderCredentialTable();
     } catch (error) {
         if (previousUser && !APP_STATE.users.some(user =>
             String(user.user_email || user.username) === String(userId)
         )) {
             APP_STATE.users.splice(Math.min(previousIndex, APP_STATE.users.length), 0, previousUser);
         }
-        if (rows) rows.innerHTML = credentialRows(APP_STATE.users);
+        if (document.getElementById('credentialsTableBody')) renderCredentialTable();
         showToast(error.message || 'Account deletion could not be verified against PostgreSQL.');
     } finally {
         endAction(button, actionId);
@@ -1998,10 +2728,11 @@ window.logoutToMainDashboard = function() {
     document.getElementById('userIdentity').innerHTML = '';
     const appNotice = document.getElementById('appNotice');
     if (appNotice) appNotice.hidden = true;
-    document.getElementById('workspaceBackButton').hidden = false;
+    setWorkspaceBackVisibility(false);
     document.getElementById('portalWorkspace').style.display = 'none';
     document.getElementById('mainDashboard').style.display = '';
     document.body.classList.add('landing-view');
+    syncMobileRoleNav(null);
     if (lenisInstance) lenisInstance.scrollTo(0, { immediate: true });
     else window.scrollTo(0, 0);
 };

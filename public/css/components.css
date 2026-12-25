@@ -33,6 +33,21 @@
 .data-table th, .data-table td { padding: 18px 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .data-table th { background: rgba(7, 10, 18, 0.95); color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; }
 
+@media (max-width: 768px) {
+    button,
+    a,
+    [role="button"],
+    [role="tab"] {
+        touch-action: manipulation;
+        transition: none !important;
+    }
+    .form-card,
+    .table-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+}
+
 .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
 .badge-success { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.4); }
 .badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.4); }
